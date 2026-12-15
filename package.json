@@ -1,0 +1,27 @@
+{
+  "name": "todo-app",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Full-stack todo app: Express 5 + TypeScript + MongoDB API with a React 18 + Vite client",
+  "workspaces": [
+    "apps/*"
+  ],
+  "scripts": {
+    "dev": "concurrently -n api,web -c cyan,magenta \"npm:dev:api\" \"npm:dev:web\"",
+    "dev:api": "npm run dev --workspace @todo/api",
+    "dev:web": "npm run dev --workspace @todo/web",
+    "build": "npm run build --workspace @todo/api && npm run build --workspace @todo/web",
+    "start": "npm run start --workspace @todo/api",
+    "seed": "npm run seed --workspace @todo/api",
+    "test": "npm run test --workspace @todo/api",
+    "typecheck": "npm run typecheck --workspace @todo/api && npm run typecheck --workspace @todo/web",
+    "db:up": "docker compose up -d",
+    "db:down": "docker compose down"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
