@@ -36,6 +36,7 @@ export function createApp(options: AppOptions = {}): Express {
     app.use('/api/auth/login', limiters.login);
     app.use('/api/auth/register', limiters.register);
     app.use('/api/auth/refresh', limiters.refresh);
+    app.use('/api/auth/guest', limiters.guest);
   }
 
   app.get('/health', (_req, res) => {
