@@ -102,8 +102,12 @@ export async function deleteProject(
     throw ApiError.notFound('Project not found');
   }
 
-  const result = await Todo.deleteMany({ project: project._id, owner: ownerId });
+  // Remove the project first, then its todos. In the other order a todo created
+  // while the sweep runs lands after it and survives with a dangling project;
+  // this way the create path's post-insert check (see createTodo) sees the
+  // project already gone and removes its own row.
   await project.deleteOne();
+  const result = await Todo.deleteMany({ project: project._id, owner: ownerId });
 
   return { id: String(project._id), deletedTodos: result.deletedCount ?? 0 };
 }

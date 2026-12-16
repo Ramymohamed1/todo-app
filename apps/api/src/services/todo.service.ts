@@ -2,6 +2,7 @@ import { Types, type PipelineStage } from 'mongoose';
 import { Todo, type TodoPriority, type TodoStatus } from '../models/todo.model';
 import { ApiError } from '../utils/ApiError';
 import { addUtcDays, parseDueDate, startOfUtcDay } from '../utils/dates';
+import { Project } from '../models/project.model';
 import { findOwnedProject } from './project.service';
 import type { CreateTodoInput, ListTodoQuery, UpdateTodoInput } from '../validators/todo.validators';
 
@@ -212,6 +213,19 @@ export async function createTodo(ownerId: string, input: CreateTodoInput): Promi
     completedAt: status === 'done' ? new Date() : null,
   });
 
+  // The project check above and the insert are two separate writes, so a project
+  // deleted in between would leave this todo pointing at nothing. Check once more
+  // after the insert and take the todo back out if the project is gone; combined
+  // with deleteProject removing the project before its todos, either order ends
+  // with no todo attached to a deleted project.
+  if (projectId) {
+    const stillThere = await Project.exists({ _id: projectId, owner });
+    if (!stillThere) {
+      await Todo.deleteOne({ _id: todo._id, owner });
+      throw ApiError.notFound('Project not found');
+    }
+  }
+
   await todo.populate('project');
   return serializeTodo(todo.toObject());
 }
@@ -250,14 +264,31 @@ export async function updateTodo(
 }
 
 export async function toggleTodo(ownerId: string, todoId: string): Promise<TodoView> {
-  const todo = await loadTodo(ownerId, todoId);
-  const nextStatus: TodoStatus = todo.status === 'done' ? 'todo' : 'done';
+  const owner = new Types.ObjectId(ownerId);
+  const now = new Date();
 
-  todo.status = nextStatus;
-  todo.completedAt = nextStatus === 'done' ? new Date() : null;
+  // Two conditional updates instead of read, decide, save. The old shape let two
+  // toggles that arrived together both read "todo", both decide "done", and both
+  // write it, so two clicks counted once. Each update below matches on the state
+  // it is changing, so the second request sees the first one's result.
+  const completed = await Todo.findOneAndUpdate(
+    { _id: todoId, owner, status: { $ne: 'done' } },
+    { $set: { status: 'done', completedAt: now } },
+    { new: true },
+  ).populate('project');
 
-  await todo.save();
-  await todo.populate('project');
+  const todo =
+    completed ??
+    (await Todo.findOneAndUpdate(
+      { _id: todoId, owner, status: 'done' },
+      { $set: { status: 'todo', completedAt: null } },
+      { new: true },
+    ).populate('project'));
+
+  if (!todo) {
+    throw ApiError.notFound('Todo not found');
+  }
+
   return serializeTodo(todo.toObject());
 }
 

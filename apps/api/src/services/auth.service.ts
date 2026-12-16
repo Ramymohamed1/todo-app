@@ -34,18 +34,23 @@ async function issueTokens(user: IUser): Promise<AuthResult> {
   const accessToken = signAccessToken(String(user._id), user.email);
   const refreshToken = signRefreshToken(String(user._id));
   const now = new Date();
+  const expiresAt = new Date(now.getTime() + env.refreshTtlDays * 24 * 60 * 60 * 1000);
 
-  user.refreshTokens = user.refreshTokens
-    .filter((record) => record.expiresAt > now)
-    .slice(-(MAX_ACTIVE_REFRESH_TOKENS - 1));
-
-  user.refreshTokens.push({
-    tokenHash: hashToken(refreshToken),
-    expiresAt: new Date(now.getTime() + env.refreshTtlDays * 24 * 60 * 60 * 1000),
-    createdAt: now,
-  });
-
-  await user.save();
+  // Two writes instead of reading the array, editing it and saving it back: a
+  // read-modify-write would let two sign-ins at the same moment each save their
+  // own copy of the list and drop the other session's token.
+  await User.updateOne({ _id: user._id }, { $pull: { refreshTokens: { expiresAt: { $lte: now } } } });
+  await User.updateOne(
+    { _id: user._id },
+    {
+      $push: {
+        refreshTokens: {
+          $each: [{ tokenHash: hashToken(refreshToken), expiresAt, createdAt: now }],
+          $slice: -MAX_ACTIVE_REFRESH_TOKENS,
+        },
+      },
+    },
+  );
 
   return { user: toPublicUser(user), accessToken, refreshToken };
 }
@@ -88,21 +93,25 @@ export async function refresh(token: string): Promise<AuthResult> {
     throw ApiError.unauthorized('Refresh token is invalid or expired');
   }
 
-  const user = await User.findById(userId);
-  if (!user) {
-    throw ApiError.unauthorized('Account no longer exists');
-  }
-
   const tokenHash = hashToken(token);
-  const stored = user.refreshTokens.find(
-    (record) => record.tokenHash === tokenHash && record.expiresAt > new Date(),
+
+  // Consume the token in one atomic update. Reading the user, finding the record
+  // and saving it back lets two requests that arrive together both see the token
+  // and both rotate it, which is exactly the replay rotation is supposed to stop.
+  // The $pull runs only for the request whose filter still matches, so one wins.
+  const user = await User.findOneAndUpdate(
+    {
+      _id: userId,
+      refreshTokens: { $elemMatch: { tokenHash, expiresAt: { $gt: new Date() } } },
+    },
+    { $pull: { refreshTokens: { tokenHash } } },
+    { new: true },
   );
 
-  if (!stored) {
+  if (!user) {
     throw ApiError.unauthorized('Refresh token has been revoked');
   }
 
-  user.refreshTokens = user.refreshTokens.filter((record) => record.tokenHash !== tokenHash);
   return issueTokens(user);
 }
 
@@ -114,10 +123,8 @@ export async function logout(token: string): Promise<void> {
     return;
   }
 
-  const user = await User.findById(userId);
-  if (!user) return;
-
-  const tokenHash = hashToken(token);
-  user.refreshTokens = user.refreshTokens.filter((record) => record.tokenHash !== tokenHash);
-  await user.save();
+  await User.updateOne(
+    { _id: userId },
+    { $pull: { refreshTokens: { tokenHash: hashToken(token) } } },
+  );
 }
