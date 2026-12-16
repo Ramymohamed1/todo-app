@@ -12,6 +12,12 @@ export interface IUser extends Document<Types.ObjectId> {
   email: string;
   passwordHash: string;
   refreshTokens: RefreshTokenRecord[];
+  /** A demo account created behind the scenes for one visitor. */
+  isGuest: boolean;
+  /** Last time the guest was seen, used to sweep accounts nobody returns to. */
+  lastSeenAt: Date;
+  /** Set while a reset is running, so two tabs cannot rebuild the data twice. */
+  dataResetLockedAt: Date | null;
   createdAt: Date;
   updatedAt: Date;
   comparePassword(candidate: string): Promise<boolean>;
@@ -39,6 +45,9 @@ const userSchema = new Schema<IUser>(
     },
     passwordHash: { type: String, required: true, select: false },
     refreshTokens: { type: [refreshTokenSchema], default: [] },
+    isGuest: { type: Boolean, default: false, index: true },
+    lastSeenAt: { type: Date, default: Date.now },
+    dataResetLockedAt: { type: Date, default: null },
   },
   {
     timestamps: true,
@@ -49,6 +58,7 @@ const userSchema = new Schema<IUser>(
         delete ret.__v;
         delete ret.passwordHash;
         delete ret.refreshTokens;
+        delete ret.dataResetLockedAt;
         return ret;
       },
     },
