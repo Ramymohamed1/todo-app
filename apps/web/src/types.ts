@@ -49,6 +49,7 @@ export interface User {
   name: string;
   email: string;
   createdAt: string;
+  isGuest?: boolean;
 }
 
 export interface AuthResponse {
