@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react';
+import { Link } from 'react-router-dom';
 import type { Project, Stats, User } from '../types';
 import { initials, pluralize } from '../lib/format';
 import { CloseIcon, LogoutIcon, PlusIcon } from './icons';
@@ -16,6 +17,7 @@ interface SidebarProps {
   onCreateProject: (name: string) => Promise<void>;
   onDeleteProject: (project: Project) => void;
   onSignOut: () => void;
+  onReset: () => void;
 }
 
 export function Sidebar({
@@ -31,6 +33,7 @@ export function Sidebar({
   onCreateProject,
   onDeleteProject,
   onSignOut,
+  onReset,
 }: SidebarProps) {
   const [adding, setAdding] = useState(false);
   const [name, setName] = useState('');
@@ -158,6 +161,16 @@ export function Sidebar({
             <LogoutIcon />
             Sign out
           </button>
+          {user.isGuest && (
+            <>
+              <button className="button button-ghost button-small" onClick={onReset}>
+                Reset my data
+              </button>
+              <Link className="sidebar-signin" to="/login">
+                Sign in with a real account
+              </Link>
+            </>
+          )}
           {stats && (
             <p className="sidebar-summary">
               {stats.open} open, {stats.completed} done
