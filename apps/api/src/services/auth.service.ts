@@ -13,6 +13,7 @@ export interface PublicUser {
   name: string;
   email: string;
   createdAt: string;
+  isGuest: boolean;
 }
 
 export interface AuthResult {
@@ -27,10 +28,11 @@ export function toPublicUser(user: IUser): PublicUser {
     name: user.name,
     email: user.email,
     createdAt: user.createdAt.toISOString(),
+    isGuest: Boolean(user.isGuest),
   };
 }
 
-async function issueTokens(user: IUser): Promise<AuthResult> {
+export async function issueTokens(user: IUser): Promise<AuthResult> {
   const accessToken = signAccessToken(String(user._id), user.email);
   const refreshToken = signRefreshToken(String(user._id));
   const now = new Date();
