@@ -42,6 +42,11 @@ export function createRateLimiters() {
       limit: 20,
       message: 'Too many accounts created from here. Try again later.',
     }),
+    guest: build({
+      windowMs: 60 * 60 * 1000,
+      limit: 30,
+      message: 'Too many demo boards created from here. Try again later.',
+    }),
     refresh: build({
       windowMs: 15 * 60 * 1000,
       limit: 60,

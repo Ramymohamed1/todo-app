@@ -1,6 +1,7 @@
 import type { NextFunction, Request, RequestHandler, Response } from 'express';
 import { User, type IUser } from '../models/user.model';
 import { ApiError } from '../utils/ApiError';
+import { touchGuest } from '../services/guest.service';
 import { verifyAccessToken } from '../utils/token';
 
 declare global {
@@ -38,6 +39,10 @@ export const requireAuth: RequestHandler = async (
     }
 
     req.user = user;
+    if (user.isGuest) {
+      // Fire and forget: a guest's activity should never make a request slower or fail it.
+      void touchGuest(String(user._id), user.lastSeenAt).catch(() => undefined);
+    }
     next();
   } catch (error) {
     next(error);
