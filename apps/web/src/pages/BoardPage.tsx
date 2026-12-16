@@ -27,7 +27,7 @@ function messageOf(error: unknown, fallback: string): string {
 }
 
 export function BoardPage() {
-  const { user, signOut } = useAuth();
+  const { user, signOut, resetData } = useAuth();
   const [todos, setTodos] = useState<Todo[]>([]);
   const [total, setTotal] = useState(0);
   const [projects, setProjects] = useState<Project[]>([]);
@@ -218,6 +218,17 @@ export function BoardPage() {
     }
   };
 
+  const handleReset = async () => {
+    if (!window.confirm('Rebuild this board from the sample data?')) return;
+    setError(null);
+    try {
+      await resetData();
+      window.location.reload();
+    } catch (resetError) {
+      setError(messageOf(resetError, 'Could not reset the board.'));
+    }
+  };
+
   const selectView = (view: 'all' | 'today' | 'overdue') => {
     setFilters({ ...DEFAULT_FILTERS, due: view });
     setSearch('');
@@ -271,6 +282,7 @@ export function BoardPage() {
           onCreateProject={handleCreateProject}
           onDeleteProject={handleDeleteProject}
           onSignOut={() => void signOut()}
+          onReset={() => void handleReset()}
         />
       )}
 
