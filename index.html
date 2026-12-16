@@ -660,7 +660,7 @@
     });
   };
 
-  function boot() {
+  function ensureSession() {
     var db = load();
     if (!db.autoSignedIn) {
       var demo = db.users.filter(function (user) {
@@ -676,7 +676,9 @@
       db.autoSignedIn = true;
       save();
     }
+  }
 
+  function injectBanner() {
     var bar = document.createElement('div');
     bar.setAttribute('data-demo-bar', '');
     bar.style.cssText =
@@ -701,10 +703,12 @@
     document.body.appendChild(bar);
   }
 
+  ensureSession();
+
   if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', boot);
+    document.addEventListener('DOMContentLoaded', injectBanner);
   } else {
-    boot();
+    injectBanner();
   }
 })();
 </script>
