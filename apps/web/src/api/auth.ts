@@ -17,6 +17,18 @@ export function register(name: string, email: string, password: string): Promise
   });
 }
 
+/**
+ * The deployed demo has no sign-in wall: a visitor gets a real account on the
+ * server, with its own seeded projects and todos, without typing anything.
+ */
+export function createGuest(): Promise<AuthResponse> {
+  return request<AuthResponse>('/auth/guest', { method: 'POST', auth: false });
+}
+
+export function resetGuest(): Promise<{ reset: boolean }> {
+  return request<{ reset: boolean }>('/auth/guest/reset', { method: 'POST' });
+}
+
 export function me(): Promise<{ user: User }> {
   return request<{ user: User }>('/auth/me');
 }
