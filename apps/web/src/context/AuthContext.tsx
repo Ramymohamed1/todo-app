@@ -17,6 +17,8 @@ interface AuthContextValue {
   signIn: (email: string, password: string) => Promise<void>;
   signUp: (name: string, email: string, password: string) => Promise<void>;
   signOut: () => Promise<void>;
+  /** Rebuilds this visitor's own sample data. Guests only. */
+  resetData: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -29,16 +31,26 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     let cancelled = false;
 
     const restore = async () => {
-      if (!localStorage.getItem('todo.accessToken')) {
-        setLoading(false);
-        return;
-      }
-
       try {
-        const response = await authApi.me();
-        if (!cancelled) setUser(response.user);
-      } catch {
-        setSession(null);
+        if (localStorage.getItem('todo.accessToken')) {
+          try {
+            const response = await authApi.me();
+            if (!cancelled) setUser(response.user);
+            return;
+          } catch {
+            setSession(null);
+          }
+        }
+
+        // No session yet: this visitor gets their own account and board, seeded
+        // on the server. Nobody has to sign in to look around.
+        try {
+          const response = await authApi.createGuest();
+          setSession({ accessToken: response.accessToken, refreshToken: response.refreshToken });
+          if (!cancelled) setUser(response.user);
+        } catch {
+          // The sign-in page stays as the fallback when the API cannot be reached.
+        }
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -75,9 +87,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
+  const resetData = useCallback(async () => {
+    await authApi.resetGuest();
+  }, []);
+
   const value = useMemo(
-    () => ({ user, loading, signIn, signUp, signOut }),
-    [user, loading, signIn, signUp, signOut],
+    () => ({ user, loading, signIn, signUp, signOut, resetData }),
+    [user, loading, signIn, signUp, signOut, resetData],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
