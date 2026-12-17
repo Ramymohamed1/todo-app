@@ -1,3 +1,5 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import cors from 'cors';
 import express, { type Express } from 'express';
 import helmet from 'helmet';
@@ -44,6 +46,23 @@ export function createApp(options: AppOptions = {}): Express {
   });
 
   app.use('/api', routes);
+
+  // A deployed instance serves the built client from the same origin, so the
+  // service URL is the app itself and the client's default "/api" base points
+  // back at this server. In development apps/web/dist is usually absent, and
+  // Vite serves the client on its own port.
+  const clientDir = path.resolve(__dirname, '../../web/dist');
+  const clientIndex = path.join(clientDir, 'index.html');
+  if (fs.existsSync(clientIndex)) {
+    app.use(express.static(clientDir));
+    app.use((req, res, next) => {
+      if (req.method !== 'GET' && req.method !== 'HEAD') return next();
+      if (req.path === '/api' || req.path.startsWith('/api/')) return next();
+      if (path.extname(req.path)) return next();
+      res.sendFile(clientIndex);
+    });
+  }
+
   app.use(notFound);
   app.use(errorHandler);
 
