@@ -42,9 +42,12 @@ export function createRateLimiters() {
       limit: 20,
       message: 'Too many accounts created from here. Try again later.',
     }),
+    // A visitor needs one board, so five an hour is generous. It is low because
+    // each one writes an account, three projects and a dozen todos: the ceiling
+    // is there to stop a script minting boards in a loop, not to ration people.
     guest: build({
       windowMs: 60 * 60 * 1000,
-      limit: 30,
+      limit: 5,
       message: 'Too many demo boards created from here. Try again later.',
     }),
     refresh: build({
