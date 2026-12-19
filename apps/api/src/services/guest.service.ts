@@ -20,6 +20,17 @@ import { SAMPLE_PROJECTS, SAMPLE_TODOS } from './sampleData';
 
 /** Days without a visit after which a guest account and its data are removed. */
 export const GUEST_TTL_DAYS = 30;
+/**
+ * How many guest workspaces may exist at once. Expired ones are swept before this
+ * is counted, so the number is live workspaces, not workspaces ever created.
+ *
+ * The hourly per-address ceiling in the rate limiter bounds one caller; this
+ * bounds the database itself, whatever the traffic comes from. Each guest is a
+ * user, three projects and a dozen todos, and the demo runs on the smallest
+ * database tier there is, so "however many arrive" is not a size it can hold.
+ */
+export const GUEST_MAX_LIVE = 500;
+
 /** How long a reset may hold its lock before another reset is allowed to take it. */
 const RESET_LOCK_MS = 30 * 1000;
 /** Guest activity is written at most this often, not on every request. */
@@ -76,6 +87,11 @@ export async function sweepStaleGuests(now = new Date()): Promise<number> {
 
 export async function createGuest(): Promise<AuthResult> {
   await sweepStaleGuests();
+
+  const live = await User.countDocuments({ isGuest: true });
+  if (live >= GUEST_MAX_LIVE) {
+    throw ApiError.tooManyRequests('The demo is full right now. Try again in a little while.');
+  }
 
   // The address and password exist only so the account fits the normal auth
   // model; nobody is ever told them and nobody signs in with them.
